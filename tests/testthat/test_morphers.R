@@ -184,6 +184,24 @@ test_that("to_spatial_subdivision morphs the sfnetwork into a new network
   expect_equal(count_components(subd_u), 9)
 })
 
+test_that("subdivision preserves boundary node IDs and linestring direction", {
+  # The first node is isolated. The first line runs from node 3 to node 2
+  # and splits at node 4, where the second line starts.
+  pts = st_sfc(st_point(c(8, 8)), st_point(c(0, 0)), st_point(c(2, 0)),
+               st_point(c(1, 0)), st_point(c(1, 1)))
+  lines = st_sfc(st_linestring(rbind(c(2, 0), c(1, 0), c(0, 0))),
+                 st_linestring(rbind(c(1, 0), c(1, 1))))
+  edges = st_sf(from = c(3, 4), to = c(2, 5), geometry = lines)
+  for (directed in c(TRUE, FALSE)) {
+    net = sfnetwork(st_as_sf(pts), edges, directed = directed, message = FALSE)
+    sub = subdivide_edges(net)
+    ids = ends(sub, E(sub), names = FALSE)
+    expect_setequal(ids[1, ], c(3L, 4L))
+    expect_setequal(ids[2, ], c(2L, 4L))
+    expect_setequal(ids[3, ], c(4L, 5L))
+  }
+})
+
 test_that("to_spatial_smooth morphs the sfnetwork into a new network
           with the expected number of nodes, edges and components", {
   expect_equal(n_nodes(smoo_l), 7)

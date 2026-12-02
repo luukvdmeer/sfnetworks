@@ -30,7 +30,7 @@
 #'
 #' @returns The subdivision of x as object of class \code{\link{sfnetwork}}.
 #'
-#' @importFrom dplyr arrange bind_rows
+#' @importFrom dplyr bind_rows
 #' @importFrom igraph is_directed
 #' @importFrom sf st_geometry<-
 #' @importFrom sfheaders sf_to_df
@@ -66,7 +66,12 @@ subdivide_edges = function(x, protect = NULL, all = FALSE, merge = TRUE) {
   is_boundary = is_startpoint | is_endpoint
   # Store for each edge point the node index, if it is a boundary.
   edge_nids = rep(NA, n)
-  edge_nids[is_boundary] = edge_incident_ids(x)
+  # An undirected linestring can run from its 'to' node to its 'from' node.
+  edge_nids[is_boundary] = if (is_directed(x)) {
+    edge_incident_ids(x)
+  } else {
+    edge_boundary_ids(x)
+  }
   edge_pts$nid = edge_nids
   # Compute for each edge point a unique location index.
   # Edge points that are spatially equal get the same location index.
@@ -139,37 +144,19 @@ subdivide_edges = function(x, protect = NULL, all = FALSE, merge = TRUE) {
   # If merge equal is set to FALSE:
   # --> Each split point is added as a separate node.
   if (merge) {
-    # Arrange the new nodes table such that:
-    # --> Existing nodes come before split points.
-    new_node_pts = arrange(new_node_pts, nid)
-    # Update the unique location indices.
-    # Such that they match the length and order of the arranged node table.
-    new_node_lids = match(new_node_pts$lid, unique(new_node_pts$lid))
-    # If all existing nodes are at unique locations:
-    # --> The location indices become the new node indices.
-    # If there are multiple existing nodes at the same location:
-    # --> We do not want those nodes to be merged.
-    # --> Some more work is needed to define the new node indices.
-    if (any(duplicated(edge_lids[is_boundary]))) {
-      # First extract the current node indices.
-      new_node_ids = new_node_pts$nid
-      # Define which of the new nodes do not have an index yet.
-      # These are those nodes that were not existing before.
-      is_na = is.na(new_node_ids)
-      # If such a node is equal to an existing node
-      # --> Use the index of the existing node.
-      # Otherwise:
-      # --> Give it a new index continuing the current sequence of indices.
-      k = max(new_node_lids[!is_na])
-      give_index = function(i) ifelse(i > k, i - k + nrow(nodes), i)
-      na_lids = new_node_lids[is_na]
-      new_node_ids[is_na] = vapply(na_lids, give_index, FUN.VALUE = integer(1))
-      new_node_pts$nid = new_node_ids
-    } else {
-      new_node_pts$nid = new_node_lids
-    }
-    # Arrange the new nodes table back into the original order.
-    new_node_pts = arrange(new_node_pts, eid, pid)
+    # Keep the original IDs, including gaps from isolated nodes. If more than
+    # one original node is at a split location, use its lowest incident ID.
+    existing = order(new_node_pts$nid, na.last = NA)
+    is_split_node = is.na(new_node_pts$nid)
+    split_lids = new_node_pts$lid[is_split_node]
+    matched = match(split_lids, new_node_pts$lid[existing])
+    split_ids = new_node_pts$nid[existing][matched]
+
+    # Assign one new ID per remaining split location, in edge point order.
+    is_new = is.na(matched)
+    new_lids = split_lids[is_new]
+    split_ids[is_new] = nrow(nodes) + match(new_lids, unique(new_lids))
+    new_node_pts$nid[is_split_node] = split_ids
     # Define for each of the new nodes:
     # --> Which of them did not exist yet in the original network.
     is_add = new_node_pts$nid > nrow(nodes)
