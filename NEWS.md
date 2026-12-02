@@ -117,6 +117,7 @@
 
 ### Bug fixes
 
+- Edge subdivision now keeps the correct node indices for reversed undirected lines and networks with isolated nodes (#287).
 - The print method now works correctly again after aligning with updates in `{tidygraph}`.
 - The morpher `to_spatial_contracted()` now correctly handles group indices that are not ordered.
 - The `plot()` method for `sfnetwork` objects now correctly plots networks with spatially implicit edges that are active.
