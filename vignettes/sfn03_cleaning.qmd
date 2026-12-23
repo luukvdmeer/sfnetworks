@@ -21,7 +21,9 @@ editor_options:
 ```{r}
 #| label: setup
 #| include: false
-current_geos = numeric_version(sf::sf_extSoftVersion()["GEOS"])
+current_geos = numeric_version(
+  sub("[.-]?[a-zA-Z].*$", "", sf::sf_extSoftVersion()["GEOS"])
+)
 required_geos = numeric_version("3.7.0")
 geos37 = current_geos >= required_geos
 ```
