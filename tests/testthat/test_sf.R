@@ -98,7 +98,11 @@ edge = st_sfc(st_linestring(c(node1, node2)))
 dirnet = as_sfnetwork(edge)
 undirnet = as_sfnetwork(edge, directed = FALSE)
 
-current_geos = numeric_version(sf::sf_extSoftVersion()["GEOS"])
+get_geos_version = function(version = sf::sf_extSoftVersion()[["GEOS"]]) {
+  numeric_version(sub("[.-]?[a-zA-Z].*$", "", version))
+}
+
+current_geos = get_geos_version()
 required_geos = numeric_version("3.7.0")
 
 test_that("st_reverse returns valid networks", {
@@ -173,6 +177,27 @@ test_that("st_reverse reverses the order of the coordinates for
     pull(activate(undirnet, "edges"), to)
   )
 
+})
+
+test_that("pre-release GEOS version strings are parsed without error", {
+  expect_equal(get_geos_version("3.15.0beta2"), numeric_version("3.15.0"))
+  expect_equal(get_geos_version("3.15.0rc1"), numeric_version("3.15.0"))
+  expect_equal(get_geos_version("3.15.0dev"), numeric_version("3.15.0"))
+  expect_equal(get_geos_version("3.15.0a"), numeric_version("3.15.0"))
+  expect_equal(get_geos_version("3.15.0-beta2"), numeric_version("3.15.0"))
+  expect_true(get_geos_version("3.15.0beta2") >= required_geos)
+  expect_false(get_geos_version("3.6.0beta1") >= required_geos)
+
+  orig = sf::sf_extSoftVersion
+  testthat::local_mocked_bindings(
+    sf_extSoftVersion = function(...) {
+      v = orig(...)
+      v["GEOS"] = "3.15.0beta2"
+      v
+    },
+    .package = "sf"
+  )
+  expect_equal(get_geos_version(), numeric_version("3.15.0"))
 })
 
 ### geometry

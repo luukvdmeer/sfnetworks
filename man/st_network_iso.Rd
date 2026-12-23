@@ -89,7 +89,8 @@ plot(st_geometry(iso), col = colors, add = TRUE)
 
 # The level of detail can be increased with the ratio argument.
 # This requires GEOS >= 3.11.
-if (compareVersion(sf_extSoftVersion()[["GEOS"]], "3.11.0") > -1) {
+geos = sub("[.-]?[a-zA-Z].*$", "", sf_extSoftVersion()[["GEOS"]])
+if (compareVersion(geos, "3.11.0") > -1) {
 
   iso = net |>
     st_network_iso(node_is_nearest(center), c(1000, 500, 250), ratio = 0.3)
